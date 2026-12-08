@@ -58,6 +58,8 @@ function isGrouped(prev: PersistentMessage | undefined, m: PersistentMessage) {
   return !!prev && prev.authorId === m.authorId && m.createdAt - prev.createdAt < GROUP_MS;
 }
 
+const EMPTY_MESSAGES: PersistentMessage[] = [];
+
 export function PersistentChat({
   kind,
   server,
@@ -78,7 +80,7 @@ export function PersistentChat({
   const me = useStore(auth.store, (s) => s.user);
   const targetId = kind === 'channel' ? (channel?.id ?? '') : (dm?.id ?? '');
   const messages = useStore(social.store, (s) =>
-    kind === 'channel' ? (s.channelMessages[targetId] ?? []) : (s.dmMessages[targetId] ?? []),
+    kind === 'channel' ? (s.channelMessages[targetId] ?? EMPTY_MESSAGES) : (s.dmMessages[targetId] ?? EMPTY_MESSAGES),
   );
   const hasMore = useStore(social.store, (s) =>
     kind === 'channel' ? !!s.channelHasMore[targetId] : !!s.dmHasMore[targetId],

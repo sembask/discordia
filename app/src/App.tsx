@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Loader2, WifiOff, X } from 'lucide-react';
 import { auth } from './lib/auth';
 import { call } from './lib/call';
@@ -17,6 +17,34 @@ import { Sidebar } from './components/Sidebar';
 import { Stage } from './components/Stage';
 import { TitleBar } from './components/TitleBar';
 import { Workspace } from './components/Workspace';
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="grid flex-1 place-items-center bg-bg p-6 text-center">
+          <div className="max-w-md space-y-3 rounded-2xl border border-line bg-panel p-6 shadow-soft">
+            <h2 className="text-lg font-bold">Ops! Algo deu errado na tela.</h2>
+            <p className="text-sm text-muted">{this.state.error.message}</p>
+            <button
+              onClick={() => location.reload()}
+              className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:brightness-110"
+            >
+              Recarregar
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export function App() {
   const authReady = useStore(auth.store, (s) => s.ready);
@@ -47,21 +75,23 @@ export function App() {
   return (
     <div className="flex h-full flex-col">
       <TitleBar onSettings={() => setSettingsOpen(true)} center={centerLabel} />
-      {!authReady ? (
-        <div className="grid flex-1 place-items-center bg-bg">
-          <Loader2 className="animate-spin text-accent" size={28} />
-        </div>
-      ) : resetToken ? (
-        <AuthScreen onGuest={() => { auth.clearResetToken(); setGuestMode(true); }} onSettings={() => setSettingsOpen(true)} />
-      ) : user ? (
-        <Workspace onSettings={() => setSettingsOpen(true)} />
-      ) : inRoom ? (
-        <Room onSettings={() => setSettingsOpen(true)} />
-      ) : guestMode ? (
-        <Home onSettings={() => setSettingsOpen(true)} onBackToAuth={() => setGuestMode(false)} />
-      ) : (
-        <AuthScreen onGuest={() => setGuestMode(true)} onSettings={() => setSettingsOpen(true)} />
-      )}
+      <ErrorBoundary>
+        {!authReady ? (
+          <div className="grid flex-1 place-items-center bg-bg">
+            <Loader2 className="animate-spin text-accent" size={28} />
+          </div>
+        ) : resetToken ? (
+          <AuthScreen onGuest={() => { auth.clearResetToken(); setGuestMode(true); }} onSettings={() => setSettingsOpen(true)} />
+        ) : user ? (
+          <Workspace onSettings={() => setSettingsOpen(true)} />
+        ) : inRoom ? (
+          <Room onSettings={() => setSettingsOpen(true)} />
+        ) : guestMode ? (
+          <Home onSettings={() => setSettingsOpen(true)} onBackToAuth={() => setGuestMode(false)} />
+        ) : (
+          <AuthScreen onGuest={() => setGuestMode(true)} onSettings={() => setSettingsOpen(true)} />
+        )}
+      </ErrorBoundary>
       {status === 'connecting' && !room && !user && <ConnectingOverlay />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
     </div>
