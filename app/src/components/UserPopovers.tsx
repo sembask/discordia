@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Camera, Headphones, Mic, Settings2, Trash2, Volume2 } from 'lucide-react';
 import { audio } from '../lib/audio';
+import { auth } from '../lib/auth';
 import { call } from '../lib/call';
 import { pickImageFile, prepareAvatar } from '../lib/image';
 import { settings } from '../lib/settings';
@@ -88,6 +89,7 @@ export function ProfilePopover({ onClose }: { onClose: () => void }) {
     const clean = name.trim() || saved.name;
     settings.set({ name: clean, avatar });
     call.updateProfile(clean, avatar);
+    if (auth.store.get().user) void auth.updateProfile({ name: clean, avatar }).catch(() => {});
     onClose();
   };
 

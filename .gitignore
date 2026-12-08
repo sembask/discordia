@@ -5,3 +5,7 @@ server/public/
 .env
 .DS_Store
 *.log
+server/.data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

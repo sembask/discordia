@@ -1,32 +1,68 @@
 import { useEffect, useState } from 'react';
 import { Loader2, WifiOff, X } from 'lucide-react';
+import { auth } from './lib/auth';
 import { call } from './lib/call';
 import { hotkeys } from './lib/hotkeys';
 import { music } from './lib/music';
+import { roomFromLink } from './lib/settings';
+import { social } from './lib/social';
 import { useStore } from './lib/store';
-import { TitleBar } from './components/TitleBar';
+import { AuthScreen } from './components/AuthScreen';
 import { Home } from './components/Home';
-import { Sidebar } from './components/Sidebar';
-import { Stage } from './components/Stage';
-import { RightPanel, type PanelTab } from './components/RightPanel';
 import { MusicPlayerHost } from './components/MusicPlayerHost';
+import { RightPanel, type PanelTab } from './components/RightPanel';
 import { ScreenPicker } from './components/ScreenPicker';
 import { SettingsModal } from './components/SettingsModal';
+import { Sidebar } from './components/Sidebar';
+import { Stage } from './components/Stage';
+import { TitleBar } from './components/TitleBar';
+import { Workspace } from './components/Workspace';
 
 export function App() {
+  const authReady = useStore(auth.store, (s) => s.ready);
+  const user = useStore(auth.store, (s) => s.user);
+  const resetToken = useStore(auth.store, (s) => s.resetToken);
   const status = useStore(call.store, (s) => s.status);
   const room = useStore(call.store, (s) => s.room);
+  const roomLabel = useStore(call.store, (s) => s.roomLabel);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Link de sala rápida (?sala=...) abre direto no modo convidado se não estiver logado.
+  const [guestMode, setGuestMode] = useState(() => !!roomFromLink());
+
+  useEffect(() => {
+    void auth.init();
+  }, []);
+
+  // Se já estiver logado e abriu ?sala=..., leva pra aba de sala rápida dentro do Workspace.
+  useEffect(() => {
+    if (user && roomFromLink()) {
+      social.openQuickRoom();
+    }
+  }, [user]);
+
   const inRoom = status === 'connected' || status === 'reconnecting' || (status === 'connecting' && !!room);
+  const centerLabel =
+    inRoom && (roomLabel || room) ? <span className="truncate font-medium">{roomLabel ? roomLabel : `#${room}`}</span> : null;
 
   return (
     <div className="flex h-full flex-col">
-      <TitleBar
-        onSettings={() => setSettingsOpen(true)}
-        center={inRoom && room ? <span className="truncate font-medium">#{room}</span> : null}
-      />
-      {inRoom ? <Room onSettings={() => setSettingsOpen(true)} /> : <Home onSettings={() => setSettingsOpen(true)} />}
-      {status === 'connecting' && !room && <ConnectingOverlay />}
+      <TitleBar onSettings={() => setSettingsOpen(true)} center={centerLabel} />
+      {!authReady ? (
+        <div className="grid flex-1 place-items-center bg-bg">
+          <Loader2 className="animate-spin text-accent" size={28} />
+        </div>
+      ) : resetToken ? (
+        <AuthScreen onGuest={() => { auth.clearResetToken(); setGuestMode(true); }} onSettings={() => setSettingsOpen(true)} />
+      ) : user ? (
+        <Workspace onSettings={() => setSettingsOpen(true)} />
+      ) : inRoom ? (
+        <Room onSettings={() => setSettingsOpen(true)} />
+      ) : guestMode ? (
+        <Home onSettings={() => setSettingsOpen(true)} onBackToAuth={() => setGuestMode(false)} />
+      ) : (
+        <AuthScreen onGuest={() => setGuestMode(true)} onSettings={() => setSettingsOpen(true)} />
+      )}
+      {status === 'connecting' && !room && !user && <ConnectingOverlay />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
     </div>
   );

@@ -184,6 +184,23 @@ passarem, chama o gatilho de deploy do EasyPanel. Pra ligar, crie o secret
 repository secret) com o link de deploy da aba Deployments do EasyPanel.
 Não coloque esse link no código: o repositório é público.
 
+### Contas, servidores, e-mail e login com Google
+
+Os dados (contas, servidores, canais, mensagens e DMs) ficam num **SQLite embutido**
+em `DATA_DIR` (padrão `/srv/data/discordia.sqlite` no Docker). No EasyPanel, monte
+um **Volume** em `/srv/data` pra não perder nada nos deploys.
+
+Variáveis de ambiente opcionais:
+
+| Variável | O que faz |
+| --- | --- |
+| `DATA_DIR` | Pasta do banco SQLite (padrão `/srv/data` no Docker) |
+| `APP_URL` | Endereço público do site (ex.: `https://discordia.seudominio.com`) |
+| `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` | Ativa **Continuar com Google** (callback: `https://SEU_DOMINIO/api/auth/google/callback`) |
+| `RESEND_API_KEY` | Envio de e-mails (recuperação de senha e verificação) via [Resend](https://resend.com) |
+| `SMTP_HOST` · `SMTP_PORT` · `SMTP_USER` · `SMTP_PASS` | Alternativa via SMTP (Gmail App Password, Brevo, Mailgun, etc.) |
+| `MAIL_FROM` | Remetente dos e-mails (ex.: `Discordia <noreply@seudominio.com>`) |
+
 ### TURN (quando alguém não consegue conectar)
 
 Na maioria das casas a conexão direta funciona. Em redes muito fechadas (NAT de

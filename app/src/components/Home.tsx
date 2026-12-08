@@ -25,7 +25,7 @@ function cleanRoom(raw: string) {
     .slice(0, 32);
 }
 
-export function Home({ onSettings }: { onSettings: () => void }) {
+export function Home({ onSettings, onBackToAuth }: { onSettings: () => void; onBackToAuth?: () => void }) {
   const name = useStore(settings, (s) => s.name);
   const avatar = useStore(settings, (s) => s.avatar);
   const serverUrl = useStore(settings, (s) => s.serverUrl);
@@ -165,6 +165,18 @@ export function Home({ onSettings }: { onSettings: () => void }) {
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {onBackToAuth && (
+            <div className="mt-5 border-t border-line pt-4 text-center">
+              <button
+                type="button"
+                onClick={onBackToAuth}
+                className="text-xs font-semibold text-accent hover:underline"
+              >
+                Entrar ou criar conta (servidores, canais e DMs)
+              </button>
             </div>
           )}
 

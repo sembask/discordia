@@ -86,6 +86,7 @@ export interface CallState {
   status: CallStatus;
   error: string | null;
   room: string | null;
+  roomLabel: string | null;
   selfId: string | null;
   peers: Record<string, RemotePeer>;
   messages: ChatMessage[];
@@ -164,6 +165,7 @@ function initialState(): CallState {
     status: 'idle',
     error: null,
     room: null,
+    roomLabel: null,
     selfId: null,
     peers: {},
     messages: [],
@@ -253,7 +255,7 @@ class Call {
   private ws: WebSocket | null = null;
   private peers = new Map<string, Peer>();
   private iceServers: RTCIceServer[] = [];
-  private target: { url: string; room: string; name: string } | null = null;
+  private target: { url: string; room: string; name: string; token?: string | null; label?: string | null } | null = null;
   private retry = 0;
   private retryTimer: number | null = null;
   private micStream: MediaStream | null = null;
@@ -330,11 +332,11 @@ class Call {
 
   // ---------------------------------------------------------------- sala
 
-  async join(url: string, room: string, name: string) {
+  async join(url: string, room: string, name: string, opts?: { token?: string | null; label?: string | null }) {
     this.leave();
     audio.unlock();
-    this.target = { url, room, name };
-    this.store.set({ ...initialState(), status: 'connecting', muted: this.store.get().muted });
+    this.target = { url, room, name, token: opts?.token ?? null, label: opts?.label ?? null };
+    this.store.set({ ...initialState(), status: 'connecting', roomLabel: opts?.label ?? null, muted: this.store.get().muted });
     await this.acquireMic();
     void audio.setOutputDevice(settings.get().outputDeviceId);
     audio.setOutputVolume(settings.get().outputVolume);
@@ -387,6 +389,7 @@ class Call {
         avatar: settings.get().avatar,
         state: this.localState(),
         protocol: PROTOCOL,
+        ...(target.token ? { token: target.token } : {}),
       });
     };
     ws.onmessage = (ev) => {
