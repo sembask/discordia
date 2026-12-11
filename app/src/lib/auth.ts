@@ -10,6 +10,8 @@ export interface AuthUser {
   username: string;
   name: string;
   avatar: string | null;
+  banner: string | null;
+  bannerColor: string;
   bio: string;
   hasPassword: boolean;
   hasGoogle: boolean;
@@ -200,7 +202,7 @@ class AuthController {
     });
   }
 
-  async updateProfile(patch: Partial<Pick<AuthUser, 'name' | 'username' | 'avatar' | 'bio'>>) {
+  async updateProfile(patch: Partial<Pick<AuthUser, 'name' | 'username' | 'avatar' | 'banner' | 'bannerColor' | 'bio'>>) {
     const res = await apiFetch<{ user: AuthUser }>('/api/auth/me', {
       method: 'PATCH',
       body: patch,

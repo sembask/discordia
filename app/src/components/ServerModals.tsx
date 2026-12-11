@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Copy,
   Hash,
+  ImagePlus,
   KeyRound,
   Link2,
   Loader2,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import { serverInviteLink } from '../lib/api';
 import { auth } from '../lib/auth';
-import { pickImageFile, prepareAvatar } from '../lib/image';
+import { pickImageFile, prepareAvatar, prepareBanner } from '../lib/image';
 import { social, type PublicUser, type ServerSummary } from '../lib/social';
 import { useStore } from '../lib/store';
 import { Avatar, Button, Field, Modal, Segmented, TextInput } from './ui';
@@ -512,12 +513,27 @@ export function NewDmModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+const BANNER_SWATCHES = ['#6656f5', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#1f2937'];
+
+function bannerFallbackBg(name: string, color?: string) {
+  if (color && /^#[0-9a-fA-F]{6}$/.test(color)) {
+    return `linear-gradient(135deg, ${color}, color-mix(in oklab, ${color} 68%, #000))`;
+  }
+  let h = 0;
+  for (const ch of name || 'discordia') h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return `linear-gradient(135deg, hsl(${h} 72% 52%), hsl(${(h + 45) % 360} 68% 36%))`;
+}
+
 export function AccountModal({ onClose }: { onClose: () => void }) {
   const user = useStore(auth.store, (s) => s.user);
   const [name, setName] = useState(user?.name ?? '');
   const [username, setUsername] = useState(user?.username ?? '');
   const [bio, setBio] = useState(user?.bio ?? '');
   const [avatar, setAvatar] = useState<string | null>(user?.avatar ?? null);
+  const [banner, setBanner] = useState<string | null>(user?.banner ?? null);
+  const [bannerColor, setBannerColor] = useState(user?.bannerColor ?? '');
+  const [bannerUrlInput, setBannerUrlInput] = useState('');
+  const [showUrlInput, setShowUrlInput] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -525,12 +541,46 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
 
   if (!user) return null;
 
+  const pickBanner = async () => {
+    const f = await pickImageFile();
+    if (!f) return;
+    setMsg(null);
+    try {
+      setBanner(await prepareBanner(f));
+    } catch (err) {
+      setMsg({ kind: 'err', text: (err as Error).message });
+    }
+  };
+
+  const pickAvatar = async () => {
+    const f = await pickImageFile();
+    if (!f) return;
+    setMsg(null);
+    try {
+      setAvatar(await prepareAvatar(f));
+    } catch (err) {
+      setMsg({ kind: 'err', text: (err as Error).message });
+    }
+  };
+
+  const applyBannerUrl = () => {
+    const clean = bannerUrlInput.trim();
+    if (!clean.startsWith('https://')) {
+      setMsg({ kind: 'err', text: 'Informe um link começando com https:// (ex.: link direto de GIF ou imagem).' });
+      return;
+    }
+    setBanner(clean);
+    setBannerUrlInput('');
+    setShowUrlInput(false);
+    setMsg(null);
+  };
+
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
     try {
-      await auth.updateProfile({ name, username, bio, avatar });
+      await auth.updateProfile({ name, username, bio, avatar, banner, bannerColor });
       setMsg({ kind: 'ok', text: 'Perfil salvo!' });
     } catch (err) {
       setMsg({ kind: 'err', text: (err as Error).message });
@@ -556,7 +606,7 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal title="Minha conta" onClose={onClose}>
+    <Modal title="Minha conta e perfil" onClose={onClose}>
       <div className="space-y-6 p-6">
         {msg && (
           <div
@@ -569,55 +619,149 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
         )}
 
         <form onSubmit={saveProfile} className="space-y-4">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={async () => {
-                const f = await pickImageFile();
-                if (f) setAvatar(await prepareAvatar(f));
-              }}
-              className="group relative shrink-0 rounded-full"
+          {/* Prévia ao vivo do card estilo Discord */}
+          <div className="overflow-hidden rounded-2xl border border-line bg-panel-2/60">
+            <div
+              className="group relative h-28 w-full overflow-hidden"
+              style={banner ? undefined : { background: bannerFallbackBg(name || user.name, bannerColor) }}
             >
-              <Avatar name={name || user.name} src={avatar} size={68} />
-              <span className="absolute inset-0 grid place-items-center rounded-full bg-black/50 text-white opacity-0 transition group-hover:opacity-100">
-                <Camera size={20} />
-              </span>
-            </button>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="truncate text-sm font-bold">{user.email}</div>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                {user.emailVerified ? (
-                  <span className="inline-flex items-center gap-1 text-success">
-                    <CheckCircle2 size={13} /> E-mail verificado
-                  </span>
-                ) : (
+              {banner && <img src={banner} alt="Banner" className="h-full w-full object-cover" />}
+              <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/45 opacity-0 transition group-hover:opacity-100">
+                <button
+                  type="button"
+                  onClick={() => void pickBanner()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-black/70 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black/90"
+                >
+                  <ImagePlus size={14} /> Trocar banner (imagem ou GIF)
+                </button>
+                {banner && (
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        const r = await auth.resendVerification();
-                        setMsg({
-                          kind: 'ok',
-                          text: r.mailConfigured
-                            ? 'E-mail de verificação reenviado!'
-                            : 'Link gerado nos logs do servidor (e-mail ainda não configurado).',
-                        });
-                      } catch (err) {
-                        setMsg({ kind: 'err', text: (err as Error).message });
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 font-semibold text-warning hover:underline"
+                    onClick={() => setBanner(null)}
+                    title="Remover banner"
+                    className="grid size-8 place-items-center rounded-xl bg-danger text-white hover:brightness-110"
                   >
-                    <Mail size={13} /> Reenviar verificação
+                    <Trash2 size={14} />
                   </button>
                 )}
-                {user.hasGoogle && <span className="rounded-md bg-panel-2 px-1.5 py-0.5 text-[11px] text-muted">Google vinculado</span>}
               </div>
-              {avatar && (
-                <button type="button" onClick={() => setAvatar(null)} className="text-xs text-danger hover:underline">
-                  Remover foto
+            </div>
+
+            <div className="px-4 pb-3.5">
+              <div className="flex items-end justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => void pickAvatar()}
+                  title="Trocar foto ou GIF de perfil"
+                  className="group relative -mt-9 shrink-0 rounded-full ring-[5px] ring-panel"
+                >
+                  <Avatar name={name || user.name} src={avatar} size={68} />
+                  <span className="absolute inset-0 grid place-items-center rounded-full bg-black/55 text-white opacity-0 transition group-hover:opacity-100">
+                    <Camera size={20} />
+                  </span>
                 </button>
-              )}
+                <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                  <Button type="button" variant="secondary" className="h-7 px-2.5 text-[11px]" onClick={() => void pickBanner()}>
+                    <ImagePlus size={12} /> Banner / GIF
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => setShowUrlInput((v) => !v)}
+                  >
+                    <Link2 size={12} /> Link
+                  </Button>
+                  {banner && (
+                    <Button type="button" variant="ghost" className="h-7 px-2 text-[11px] text-danger" onClick={() => setBanner(null)}>
+                      <Trash2 size={12} />
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-2">
+                <div className="truncate text-sm font-bold">{name || user.name}</div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                  <span>@{username || user.username}</span>
+                  <span>·</span>
+                  <span className="truncate">{user.email}</span>
+                  {user.emailVerified ? (
+                    <span className="inline-flex items-center gap-1 text-success">
+                      <CheckCircle2 size={12} /> Verificado
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const r = await auth.resendVerification();
+                          setMsg({
+                            kind: 'ok',
+                            text: r.mailConfigured
+                              ? 'E-mail de verificação reenviado!'
+                              : 'Link gerado nos logs do servidor (e-mail ainda não configurado).',
+                          });
+                        } catch (err) {
+                          setMsg({ kind: 'err', text: (err as Error).message });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 font-semibold text-warning hover:underline"
+                    >
+                      <Mail size={12} /> Reenviar verificação
+                    </button>
+                  )}
+                  {avatar && (
+                    <button type="button" onClick={() => setAvatar(null)} className="text-danger hover:underline">
+                      Remover foto
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {showUrlInput && (
+            <div className="flex gap-2">
+              <TextInput
+                value={bannerUrlInput}
+                onChange={(e) => setBannerUrlInput(e.target.value)}
+                placeholder="Cole um link https://... de imagem ou GIF animado"
+              />
+              <Button type="button" variant="secondary" onClick={applyBannerUrl} className="shrink-0">
+                Usar
+              </Button>
+            </div>
+          )}
+
+          {/* Cor do banner (usada quando não há imagem/GIF) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold tracking-wide text-muted uppercase">Cor do banner</span>
+            <div className="flex items-center gap-1.5">
+              {BANNER_SWATCHES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setBannerColor(c)}
+                  title={c}
+                  className={`size-6 rounded-full border-2 transition ${
+                    bannerColor === c ? 'scale-110 border-fg' : 'border-transparent hover:scale-105'
+                  }`}
+                  style={{ background: c }}
+                />
+              ))}
+              <label
+                title="Escolher outra cor"
+                className="relative grid size-6 cursor-pointer place-items-center overflow-hidden rounded-full border border-line bg-panel-2 text-[10px] font-bold text-muted"
+              >
+                +
+                <input
+                  type="color"
+                  value={bannerColor || '#6656f5'}
+                  onChange={(e) => setBannerColor(e.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+              </label>
             </div>
           </div>
 
@@ -634,11 +778,11 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
               />
             </Field>
           </div>
-          <Field label="Bio">
+          <Field label="Sobre mim (bio)">
             <TextInput maxLength={160} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Uma frase curta sobre você" />
           </Field>
           <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-            Salvar perfil
+            {busy ? <Loader2 size={16} className="animate-spin" /> : 'Salvar perfil'}
           </Button>
         </form>
 

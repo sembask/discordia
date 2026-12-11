@@ -17,7 +17,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_RE = /^[a-z0-9._]{3,24}$/;
 const DATA_AVATAR_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 const HTTPS_AVATAR_RE = /^https:\/\/[^\s"'<>]{1,500}$/;
-const MAX_AVATAR_CHARS = 250_000;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const MAX_AVATAR_CHARS = 2_000_000;
+const MAX_BANNER_CHARS = 5_600_000;
 
 export class ApiError extends Error {
   constructor(status, message, extra = null) {
@@ -77,6 +79,20 @@ export function sanitizeAvatar(raw) {
   if (typeof raw !== 'string') return null;
   if (raw.length <= MAX_AVATAR_CHARS && DATA_AVATAR_RE.test(raw)) return raw;
   if (HTTPS_AVATAR_RE.test(raw)) return raw;
+  return null;
+}
+
+export function sanitizeBanner(raw) {
+  if (raw == null || raw === '') return null;
+  if (typeof raw !== 'string') return null;
+  if (raw.length <= MAX_BANNER_CHARS && DATA_AVATAR_RE.test(raw)) return raw;
+  if (HTTPS_AVATAR_RE.test(raw)) return raw;
+  return null;
+}
+
+export function sanitizeBannerColor(raw) {
+  if (raw == null || raw === '') return '';
+  if (typeof raw === 'string' && HEX_COLOR_RE.test(raw.trim())) return raw.trim().toLowerCase();
   return null;
 }
 
@@ -328,10 +344,12 @@ export function createAuth({ db, mailer, env = process.env, log = console.log, f
     // 6. Atualizar perfil
     if (pathname === '/api/auth/me' && req.method === 'PATCH') {
       const user = requireAuth(req);
-      const body = await readJson(req, 350_000);
+      const body = await readJson(req, 6_800_000);
       let nextName = user.name;
       let nextUsername = user.username;
       let nextAvatar = user.avatar;
+      let nextBanner = user.banner ?? null;
+      let nextBannerColor = user.banner_color ?? '';
       let nextBio = user.bio;
 
       if ('name' in body) {
@@ -357,14 +375,30 @@ export function createAuth({ db, mailer, env = process.env, log = console.log, f
           nextAvatar = clean;
         }
       }
+      if ('banner' in body) {
+        if (body.banner === null || body.banner === '') {
+          nextBanner = null;
+        } else {
+          const clean = sanitizeBanner(body.banner);
+          if (!clean) throw new ApiError(400, 'Banner inválido ou grande demais (máximo ~4 MB).');
+          nextBanner = clean;
+        }
+      }
+      if ('bannerColor' in body) {
+        const clean = sanitizeBannerColor(body.bannerColor);
+        if (clean === null) throw new ApiError(400, 'Cor do banner inválida.');
+        nextBannerColor = clean;
+      }
       if ('bio' in body) {
         nextBio = String(body.bio ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 160);
       }
 
-      db.prepare('UPDATE users SET name = ?, username = ?, avatar = ?, bio = ? WHERE id = ?').run(
+      db.prepare('UPDATE users SET name = ?, username = ?, avatar = ?, banner = ?, banner_color = ?, bio = ? WHERE id = ?').run(
         nextName,
         nextUsername,
         nextAvatar,
+        nextBanner,
+        nextBannerColor,
         nextBio,
         user.id,
       );

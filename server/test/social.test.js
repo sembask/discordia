@@ -330,6 +330,26 @@ test('servidores, canais de texto/voz, amigos, DMs e eventos em tempo real', asy
     assert.equal(aFriends.data.friends.length, 1);
     assert.equal(aFriends.data.friends[0].user.username, 'bruno');
 
+    // Banner GIF animado + cor + endpoint de card de perfil
+    const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const bannerUp = await api(base, '/api/auth/me', {
+      method: 'PATCH',
+      token: u2.token,
+      body: { banner: gif, bannerColor: '#6656f5', bio: 'Curto RPG' },
+    });
+    assert.equal(bannerUp.status, 200);
+    assert.equal(bannerUp.data.user.banner, gif);
+    assert.equal(bannerUp.data.user.bannerColor, '#6656f5');
+
+    const card = await api(base, `/api/users/${u2.user.id}`, { token: u1.token });
+    assert.equal(card.status, 200);
+    assert.equal(card.data.user.banner, gif);
+    assert.equal(card.data.user.bannerColor, '#6656f5');
+    assert.equal(card.data.user.bio, 'Curto RPG');
+    assert.equal(card.data.friendship.status, 'accepted');
+    assert.equal(card.data.mutualServers.length, 1);
+    assert.equal(card.data.mutualServers[0].name, 'Clube da Jogatina');
+
     ws1.ws.close();
     ws2.ws.close();
   } finally {

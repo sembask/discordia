@@ -638,6 +638,51 @@ export function createSocial({
       return true;
     }
 
+    // ---- Perfil completo (card estilo Discord) ----
+    if ((m = /^\/api\/users\/([a-f0-9-]{36})$/.exec(pathname)) && req.method === 'GET') {
+      const viewer = auth.requireAuth(req);
+      const target = qUserById.get(m[1]);
+      if (!target) throw new ApiError(404, 'Usuário não encontrado.');
+
+      let friendship = null;
+      if (target.id !== viewer.id) {
+        const f = db
+          .prepare(
+            'SELECT * FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)',
+          )
+          .get(viewer.id, target.id, target.id, viewer.id);
+        if (f) {
+          friendship = {
+            id: f.id,
+            status: f.status,
+            direction: f.status === 'accepted' ? 'accepted' : f.requester_id === viewer.id ? 'outgoing' : 'incoming',
+          };
+        }
+      }
+
+      const mutualServers =
+        target.id === viewer.id
+          ? []
+          : db
+              .prepare(
+                `SELECT s.id, s.name, s.icon
+                 FROM server_members m1
+                 JOIN server_members m2 ON m2.server_id = m1.server_id
+                 JOIN servers s ON s.id = m1.server_id
+                 WHERE m1.user_id = ? AND m2.user_id = ?
+                 ORDER BY s.name COLLATE NOCASE ASC`,
+              )
+              .all(viewer.id, target.id)
+              .map((s) => ({ id: s.id, name: s.name, icon: s.icon || null }));
+
+      jsonReply(res, 200, {
+        user: { ...publicUser(target, { includeBanner: true }), online: isUserOnline(target.id) },
+        friendship,
+        mutualServers,
+      });
+      return true;
+    }
+
     // ---- Amigos ----
     if (pathname === '/api/friends' && req.method === 'GET') {
       const user = auth.requireAuth(req);

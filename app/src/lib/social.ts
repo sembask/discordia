@@ -11,8 +11,23 @@ export interface PublicUser {
   username: string;
   name: string;
   avatar: string | null;
+  banner?: string | null;
+  bannerColor?: string;
   bio?: string;
+  createdAt?: number;
   online?: boolean;
+}
+
+export interface UserProfileDetails {
+  user: PublicUser;
+  friendship: { id: string; status: 'pending' | 'accepted'; direction: 'accepted' | 'incoming' | 'outgoing' } | null;
+  mutualServers: { id: string; name: string; icon: string | null }[];
+}
+
+export interface ProfileCardTarget {
+  userId: string;
+  hint?: PublicUser;
+  role?: 'owner' | 'admin' | 'member' | null;
 }
 
 export interface VoicePeerSummary {
@@ -112,6 +127,7 @@ export interface SocialState {
   unreadChannels: Record<string, number>;
   unreadDms: Record<string, number>;
   incomingCall: IncomingDmCall | null;
+  profileCard: ProfileCardTarget | null;
 }
 
 function initialSocialState(): SocialState {
@@ -133,6 +149,7 @@ function initialSocialState(): SocialState {
     unreadChannels: {},
     unreadDms: {},
     incomingCall: null,
+    profileCard: null,
   };
 }
 
@@ -640,6 +657,20 @@ class SocialController {
   async removeFriend(id: string) {
     await apiFetch(`/api/friends/${id}`, { method: 'DELETE' });
     await this.refreshFriends();
+  }
+
+  // ---- Card de perfil ----
+
+  openProfileCard(userId: string, hint?: PublicUser, role?: 'owner' | 'admin' | 'member' | null) {
+    this.store.set({ profileCard: { userId, hint, role: role ?? null } });
+  }
+
+  closeProfileCard() {
+    this.store.set({ profileCard: null });
+  }
+
+  async fetchUserProfile(userId: string): Promise<UserProfileDetails> {
+    return apiFetch<UserProfileDetails>(`/api/users/${encodeURIComponent(userId)}`);
   }
 
   // ---- Voz integrada (canais de voz de servidor e chamadas de DM) ----

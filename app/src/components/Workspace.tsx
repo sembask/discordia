@@ -44,6 +44,7 @@ import {
 } from './ServerModals';
 import { Stage } from './Stage';
 import { VoicePopover } from './UserPopovers';
+import { UserProfileCard } from './UserProfileCard';
 import { Avatar, Button, IconButton, cx } from './ui';
 
 const wide = () => window.matchMedia('(min-width: 1024px)').matches;
@@ -60,6 +61,7 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
   const unreadChannels = useStore(social.store, (s) => s.unreadChannels);
   const unreadDms = useStore(social.store, (s) => s.unreadDms);
   const incomingCall = useStore(social.store, (s) => s.incomingCall);
+  const profileCard = useStore(social.store, (s) => s.profileCard);
 
   const callStatus = useStore(call.store, (s) => s.status);
   const callRoom = useStore(call.store, (s) => s.room);
@@ -379,7 +381,17 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
                             {ch.voicePeers.length > 0 && (
                               <div className="mt-0.5 space-y-0.5 pl-6">
                                 {ch.voicePeers.map((vp) => (
-                                  <div key={vp.id} className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs text-muted">
+                                  <button
+                                    key={vp.id}
+                                    type="button"
+                                    disabled={!vp.userId}
+                                    onClick={() => vp.userId && social.openProfileCard(vp.userId)}
+                                    title={vp.userId ? `Ver perfil de ${vp.name}` : vp.name}
+                                    className={cx(
+                                      'flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs text-muted transition',
+                                      vp.userId && 'hover:bg-hover hover:text-fg',
+                                    )}
+                                  >
                                     <Avatar name={vp.name} src={vp.avatar} size={20} />
                                     <span className="min-w-0 flex-1 truncate font-medium text-fg/85">{vp.name}</span>
                                     {vp.screen && <MonitorUp size={12} className="text-accent" />}
@@ -388,7 +400,7 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
                                     ) : vp.muted ? (
                                       <MicOff size={12} className="text-danger" />
                                     ) : null}
-                                  </div>
+                                  </button>
                                 ))}
                               </div>
                             )}
@@ -449,18 +461,19 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
                       const online = !!onlineUsers[dm.user.id] || !!dm.user.online;
                       const unread = unreadDms[dm.id] ?? 0;
                       return (
-                        <button
+                        <div
                           key={dm.id}
-                          onClick={() => {
-                            void social.openDmByThread(dm.id);
-                            closeMobileNav();
-                          }}
                           className={cx(
-                            'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition',
+                            'flex w-full items-center gap-2 rounded-xl px-2 py-1.5 transition',
                             selected ? 'bg-accent-soft text-accent' : 'hover:bg-hover',
                           )}
                         >
-                          <div className="relative shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => social.openProfileCard(dm.user.id, dm.user)}
+                            title={`Ver perfil de ${dm.user.name}`}
+                            className="relative shrink-0 rounded-full transition hover:opacity-85"
+                          >
                             <Avatar name={dm.user.name} src={dm.user.avatar} size={32} />
                             <span
                               className={cx(
@@ -468,21 +481,30 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
                                 online ? 'bg-success' : 'bg-faint',
                               )}
                             />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className={cx('truncate text-sm', unread > 0 ? 'font-bold text-fg' : 'font-medium')}>
-                              {dm.user.name}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void social.openDmByThread(dm.id);
+                              closeMobileNav();
+                            }}
+                            className="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className={cx('truncate text-sm', unread > 0 ? 'font-bold text-fg' : 'font-medium')}>
+                                {dm.user.name}
+                              </div>
+                              {dm.lastMessage && (
+                                <div className="truncate text-[11px] text-faint">{dm.lastMessage.text}</div>
+                              )}
                             </div>
-                            {dm.lastMessage && (
-                              <div className="truncate text-[11px] text-faint">{dm.lastMessage.text}</div>
+                            {unread > 0 && (
+                              <span className="rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                {unread > 9 ? '9+' : unread}
+                              </span>
                             )}
-                          </div>
-                          {unread > 0 && (
-                            <span className="rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
-                              {unread > 9 ? '9+' : unread}
-                            </span>
-                          )}
-                        </button>
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -520,8 +542,8 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
             {voicePopover && <VoicePopover onClose={() => setVoicePopover(false)} onMore={onSettings} />}
             <div className="flex items-center gap-1">
               <button
-                onClick={() => setAccountOpen(true)}
-                title="Minha conta e perfil"
+                onClick={() => user && social.openProfileCard(user.id, user)}
+                title="Ver meu card de perfil"
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-xl p-1 text-left transition hover:bg-hover"
               >
                 <div className="relative shrink-0">
@@ -548,6 +570,13 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
                   </IconButton>
                 </>
               )}
+              <IconButton
+                label="Editar perfil e banner"
+                onClick={() => setAccountOpen(true)}
+                className="size-8"
+              >
+                <Settings2 size={15} />
+              </IconButton>
               <IconButton
                 label="Ajustes de voz"
                 active={voicePopover}
@@ -649,6 +678,13 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
       {serverSettings && <ServerSettingsModal server={serverSettings} onClose={() => setServerSettings(null)} />}
       {newDmOpen && <NewDmModal onClose={() => setNewDmOpen(false)} />}
       {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
+      {profileCard && (
+        <UserProfileCard
+          target={profileCard}
+          onClose={() => social.closeProfileCard()}
+          onEditSelf={() => setAccountOpen(true)}
+        />
+      )}
     </div>
   );
 }
@@ -668,12 +704,10 @@ function MembersColumn({
 
   const Row = ({ m, off }: { m: ServerMember; off?: boolean }) => (
     <button
-      disabled={m.id === myId}
-      onClick={() => m.id !== myId && void social.openDmWithUser({ userId: m.id })}
-      title={m.id === myId ? 'Você' : `Enviar DM para @${m.username}`}
+      onClick={() => social.openProfileCard(m.id, m, m.role)}
+      title={`Ver perfil de ${m.name}`}
       className={cx(
-        'flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition',
-        m.id !== myId && 'hover:bg-hover',
+        'flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-hover',
         off && 'opacity-55',
       )}
     >
@@ -697,7 +731,7 @@ function MembersColumn({
   );
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-l border-line bg-panel p-3 xl:flex">
+    <aside className="absolute inset-y-0 right-0 z-20 flex w-60 shrink-0 flex-col border-l border-line bg-panel p-3 shadow-soft lg:static lg:z-auto lg:shadow-none">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
         <div>
           <div className="mb-1.5 px-2 text-[11px] font-semibold tracking-wide text-muted uppercase">

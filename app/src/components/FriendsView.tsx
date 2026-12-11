@@ -181,19 +181,26 @@ export function FriendsView({ onOpenNav }: { onOpenNav: () => void }) {
                       key={u.id}
                       className="flex items-center gap-3 rounded-xl border border-line bg-panel-2/60 px-3 py-2.5"
                     >
-                      <div className="relative">
-                        <Avatar name={u.name} src={u.avatar} size={38} />
-                        <span
-                          className={cx(
-                            'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-panel',
-                            isOnline(u) ? 'bg-success' : 'bg-faint',
-                          )}
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">{u.name}</div>
-                        <div className="truncate text-xs text-muted">@{u.username}</div>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => social.openProfileCard(u.id, u)}
+                        title={`Ver perfil de ${u.name}`}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left transition hover:opacity-85"
+                      >
+                        <div className="relative shrink-0">
+                          <Avatar name={u.name} src={u.avatar} size={38} />
+                          <span
+                            className={cx(
+                              'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-panel',
+                              isOnline(u) ? 'bg-success' : 'bg-faint',
+                            )}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold">{u.name}</div>
+                          <div className="truncate text-xs text-muted">@{u.username}</div>
+                        </div>
+                      </button>
                       <Button
                         variant="secondary"
                         className="h-8 px-3 text-xs"
@@ -244,21 +251,28 @@ export function FriendsView({ onOpenNav }: { onOpenNav: () => void }) {
                         key={f.id}
                         className="flex items-center gap-3 rounded-2xl border border-line bg-panel px-4 py-3 transition hover:border-accent/40"
                       >
-                        <div className="relative">
-                          <Avatar name={f.user.name} src={f.user.avatar} size={40} />
-                          <span
-                            className={cx(
-                              'absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-panel',
-                              online ? 'bg-success' : 'bg-faint',
-                            )}
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold">{f.user.name}</div>
-                          <div className="truncate text-xs text-muted">
-                            @{f.user.username} · {online ? 'Online' : 'Offline'}
+                        <button
+                          type="button"
+                          onClick={() => social.openProfileCard(f.user.id, f.user)}
+                          title={`Ver perfil de ${f.user.name}`}
+                          className="flex min-w-0 flex-1 items-center gap-3 text-left transition hover:opacity-85"
+                        >
+                          <div className="relative shrink-0">
+                            <Avatar name={f.user.name} src={f.user.avatar} size={40} />
+                            <span
+                              className={cx(
+                                'absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-panel',
+                                online ? 'bg-success' : 'bg-faint',
+                              )}
+                            />
                           </div>
-                        </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold">{f.user.name}</div>
+                            <div className="truncate text-xs text-muted">
+                              @{f.user.username} · {online ? 'Online' : 'Offline'}
+                            </div>
+                          </div>
+                        </button>
                         <IconButton
                           label="Enviar mensagem"
                           onClick={() => void social.openDmWithUser({ userId: f.user.id })}
@@ -297,11 +311,18 @@ export function FriendsView({ onOpenNav }: { onOpenNav: () => void }) {
                   </div>
                   {incoming.map((f) => (
                     <div key={f.id} className="flex items-center gap-3 rounded-2xl border border-line bg-panel px-4 py-3">
-                      <Avatar name={f.user.name} src={f.user.avatar} size={38} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">{f.user.name}</div>
-                        <div className="truncate text-xs text-muted">@{f.user.username}</div>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => social.openProfileCard(f.user.id, f.user)}
+                        title={`Ver perfil de ${f.user.name}`}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left transition hover:opacity-85"
+                      >
+                        <Avatar name={f.user.name} src={f.user.avatar} size={38} />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold">{f.user.name}</div>
+                          <div className="truncate text-xs text-muted">@{f.user.username}</div>
+                        </div>
+                      </button>
                       <Button variant="primary" className="h-8 px-3 text-xs" onClick={() => void social.acceptFriend(f.id)}>
                         <Check size={14} /> Aceitar
                       </Button>
@@ -320,11 +341,18 @@ export function FriendsView({ onOpenNav }: { onOpenNav: () => void }) {
                   </div>
                   {outgoing.map((f) => (
                     <div key={f.id} className="flex items-center gap-3 rounded-2xl border border-line bg-panel px-4 py-3">
-                      <Avatar name={f.user.name} src={f.user.avatar} size={38} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">{f.user.name}</div>
-                        <div className="truncate text-xs text-muted">@{f.user.username} · Aguardando resposta</div>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => social.openProfileCard(f.user.id, f.user)}
+                        title={`Ver perfil de ${f.user.name}`}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left transition hover:opacity-85"
+                      >
+                        <Avatar name={f.user.name} src={f.user.avatar} size={38} />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold">{f.user.name}</div>
+                          <div className="truncate text-xs text-muted">@{f.user.username} · Aguardando resposta</div>
+                        </div>
+                      </button>
                       <Button variant="ghost" className="h-8 px-3 text-xs" onClick={() => void social.removeFriend(f.id)}>
                         Cancelar
                       </Button>

@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   avatar TEXT,
+  banner TEXT,
+  banner_color TEXT NOT NULL DEFAULT '',
   bio TEXT NOT NULL DEFAULT '',
   password_hash TEXT,
   google_id TEXT UNIQUE,
@@ -124,11 +126,17 @@ export function openDatabase(dbPath) {
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
   }
   db.exec(SCHEMA);
+
+  // Migrações seguras para bancos já existentes (ex.: volume /srv/data em produção).
+  const userCols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+  if (!userCols.has('banner')) db.exec('ALTER TABLE users ADD COLUMN banner TEXT');
+  if (!userCols.has('banner_color')) db.exec("ALTER TABLE users ADD COLUMN banner_color TEXT NOT NULL DEFAULT ''");
+
   return db;
 }
 
 /** Dados públicos de um usuário (nunca expõe e-mail nem senha). */
-export function publicUser(row) {
+export function publicUser(row, { includeBanner = false } = {}) {
   if (!row) return null;
   return {
     id: row.id,
@@ -136,6 +144,9 @@ export function publicUser(row) {
     name: row.name,
     avatar: row.avatar || null,
     bio: row.bio || '',
+    bannerColor: row.banner_color || '',
+    ...(includeBanner ? { banner: row.banner || null } : {}),
+    ...(row.created_at ? { createdAt: row.created_at } : {}),
   };
 }
 
@@ -148,6 +159,8 @@ export function selfUser(row) {
     username: row.username,
     name: row.name,
     avatar: row.avatar || null,
+    banner: row.banner || null,
+    bannerColor: row.banner_color || '',
     bio: row.bio || '',
     hasPassword: !!row.password_hash,
     hasGoogle: !!row.google_id,

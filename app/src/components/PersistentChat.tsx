@@ -255,21 +255,28 @@ export function PersistentChat({
           </>
         ) : dm ? (
           <>
-            <div className="relative">
-              <Avatar name={dm.user.name} src={dm.user.avatar} size={28} />
-              <span
-                className={cx(
-                  'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-panel',
-                  dmOnline ? 'bg-success' : 'bg-faint',
-                )}
-              />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-bold">{dm.user.name}</div>
-              <div className="truncate text-[11px] text-muted">
-                @{dm.user.username} · {dmOnline ? 'Online' : 'Offline'}
+            <button
+              type="button"
+              onClick={() => social.openProfileCard(dm.user.id, dm.user)}
+              title={`Ver perfil de ${dm.user.name}`}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition hover:bg-hover"
+            >
+              <div className="relative shrink-0">
+                <Avatar name={dm.user.name} src={dm.user.avatar} size={28} />
+                <span
+                  className={cx(
+                    'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-panel',
+                    dmOnline ? 'bg-success' : 'bg-faint',
+                  )}
+                />
               </div>
-            </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-bold">{dm.user.name}</div>
+                <div className="truncate text-[11px] text-muted">
+                  @{dm.user.username} · {dmOnline ? 'Online' : 'Offline'}
+                </div>
+              </div>
+            </button>
             <IconButton
               label={`Iniciar chamada de voz com ${dm.user.name}`}
               onClick={() => void social.joinDmCall(dm)}
@@ -297,9 +304,20 @@ export function PersistentChat({
 
         {messages.length === 0 && (
           <div className="mx-auto mt-14 max-w-md text-center">
-            <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
-              {kind === 'channel' ? <Hash size={26} /> : <Avatar name={dm?.user.name ?? '?'} src={dm?.user.avatar} size={46} />}
-            </div>
+            {kind === 'channel' ? (
+              <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
+                <Hash size={26} />
+              </div>
+            ) : dm ? (
+              <button
+                type="button"
+                onClick={() => social.openProfileCard(dm.user.id, dm.user)}
+                title={`Ver perfil de ${dm.user.name}`}
+                className="mx-auto mb-3 block rounded-full transition hover:opacity-90"
+              >
+                <Avatar name={dm.user.name} src={dm.user.avatar} size={56} />
+              </button>
+            ) : null}
             <h3 className="text-lg font-bold">
               {kind === 'channel' ? `Bem-vindo a #${channel?.name}` : dm?.user.name}
             </h3>
@@ -327,10 +345,9 @@ export function PersistentChat({
                 {!grouped && (
                   <button
                     type="button"
-                    disabled={mine}
-                    onClick={() => !mine && void social.openDmWithUser({ userId: m.authorId })}
-                    title={mine ? m.author.name : `Enviar mensagem para @${m.author.username}`}
-                    className={cx('rounded-full', !mine && 'cursor-pointer hover:opacity-85')}
+                    onClick={() => social.openProfileCard(m.authorId, m.author)}
+                    title={`Ver perfil de ${m.author.name}`}
+                    className="cursor-pointer rounded-full transition hover:opacity-85"
                   >
                     <Avatar name={m.author.name} src={m.author.avatar} size={36} />
                   </button>
@@ -339,7 +356,13 @@ export function PersistentChat({
               <div className="min-w-0 flex-1">
                 {!grouped && (
                   <div className="flex items-baseline gap-2">
-                    <span className={cx('text-sm font-semibold', mine && 'text-accent')}>{m.author.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => social.openProfileCard(m.authorId, m.author)}
+                      className={cx('cursor-pointer text-sm font-semibold hover:underline', mine && 'text-accent')}
+                    >
+                      {m.author.name}
+                    </button>
                     <span className="text-[11px] text-faint">@{m.author.username}</span>
                     <span className="text-[11px] text-faint">{formatTime(m.createdAt)}</span>
                   </div>
