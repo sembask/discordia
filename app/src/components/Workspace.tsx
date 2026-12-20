@@ -18,6 +18,7 @@ import {
   UserPlus,
   Users,
   Volume2,
+  VolumeX,
   WifiOff,
   X,
   Zap,
@@ -26,11 +27,13 @@ import { auth } from '../lib/auth';
 import { call } from '../lib/call';
 import { hotkeys } from '../lib/hotkeys';
 import { music } from '../lib/music';
+import { settings } from '../lib/settings';
 import { social, type ServerMember, type ServerSummary } from '../lib/social';
 import { useStore } from '../lib/store';
 import { FriendsView } from './FriendsView';
 import { Home } from './Home';
 import { MusicPlayerHost } from './MusicPlayerHost';
+import { PeerVolume } from './PeerVolume';
 import { PersistentChat } from './PersistentChat';
 import { RightPanel, type PanelTab } from './RightPanel';
 import { ScreenPicker } from './ScreenPicker';
@@ -69,6 +72,8 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
   const callError = useStore(call.store, (s) => s.error);
   const muted = useStore(call.store, (s) => s.muted);
   const deafened = useStore(call.store, (s) => s.deafened);
+  const callPeers = useStore(call.store, (s) => s.peers);
+  const userVolumes = useStore(settings, (s) => s.userVolumes);
   const inCall = callStatus !== 'idle';
 
   const [navOpen, setNavOpen] = useState(false);
@@ -80,6 +85,7 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
   const [newDmOpen, setNewDmOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [voicePopover, setVoicePopover] = useState(false);
+  const [volumeFor, setVolumeFor] = useState<string | null>(null);
 
   // Estado da view de chamada de voz (Stage + painel direito chat/música + picker de tela)
   const [panel, setPanel] = useState<PanelTab | null>(() => (wide() ? 'chat' : null));
@@ -380,28 +386,56 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
                             </div>
                             {ch.voicePeers.length > 0 && (
                               <div className="mt-0.5 space-y-0.5 pl-6">
-                                {ch.voicePeers.map((vp) => (
-                                  <button
-                                    key={vp.id}
-                                    type="button"
-                                    disabled={!vp.userId}
-                                    onClick={() => vp.userId && social.openProfileCard(vp.userId)}
-                                    title={vp.userId ? `Ver perfil de ${vp.name}` : vp.name}
-                                    className={cx(
-                                      'flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs text-muted transition',
-                                      vp.userId && 'hover:bg-hover hover:text-fg',
-                                    )}
-                                  >
-                                    <Avatar name={vp.name} src={vp.avatar} size={20} />
-                                    <span className="min-w-0 flex-1 truncate font-medium text-fg/85">{vp.name}</span>
-                                    {vp.screen && <MonitorUp size={12} className="text-accent" />}
-                                    {vp.deafened ? (
-                                      <HeadphoneOff size={12} className="text-danger" />
-                                    ) : vp.muted ? (
-                                      <MicOff size={12} className="text-danger" />
-                                    ) : null}
-                                  </button>
-                                ))}
+                                {ch.voicePeers.map((vp) => {
+                                  // Só dá pra ajustar o volume de quem está na mesma chamada que eu (e não o meu).
+                                  const adjustable = connectedHere && !!callPeers[vp.id];
+                                  const volOpen = adjustable && volumeFor === vp.id;
+                                  const vol = userVolumes[vp.name] ?? 1;
+                                  return (
+                                    <div key={vp.id}>
+                                      <div className={cx('group/vp flex items-center rounded-lg transition', (vp.userId || adjustable) && 'hover:bg-hover', volOpen && 'bg-hover')}>
+                                        <button
+                                          type="button"
+                                          disabled={!vp.userId}
+                                          onClick={() => vp.userId && social.openProfileCard(vp.userId)}
+                                          title={vp.userId ? `Ver perfil de ${vp.name}` : vp.name}
+                                          className={cx(
+                                            'flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left text-xs text-muted transition',
+                                            vp.userId && 'hover:text-fg',
+                                          )}
+                                        >
+                                          <Avatar name={vp.name} src={vp.avatar} size={20} />
+                                          <span className="min-w-0 flex-1 truncate font-medium text-fg/85">{vp.name}</span>
+                                          {vp.screen && <MonitorUp size={12} className="text-accent" />}
+                                          {vp.deafened ? (
+                                            <HeadphoneOff size={12} className="text-danger" />
+                                          ) : vp.muted ? (
+                                            <MicOff size={12} className="text-danger" />
+                                          ) : null}
+                                        </button>
+                                        {adjustable && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setVolumeFor(volOpen ? null : vp.id)}
+                                            title={`Volume de ${vp.name} (${Math.round(vol * 100)}%)`}
+                                            className={cx(
+                                              'mr-0.5 flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold transition hover:text-accent',
+                                              volOpen ? 'text-accent' : vol === 0 ? 'text-danger' : 'text-faint',
+                                            )}
+                                          >
+                                            {vol !== 1 && <span className="tabular-nums">{Math.round(vol * 100)}%</span>}
+                                            {vol === 0 ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                                          </button>
+                                        )}
+                                      </div>
+                                      {volOpen && (
+                                        <div className="animate-pop mt-0.5 mb-1 rounded-lg border border-line bg-panel-2 px-2.5 py-2">
+                                          <PeerVolume peerId={vp.id} name={vp.name} />
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
                               </div>
                             )}
                           </div>

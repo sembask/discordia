@@ -24,6 +24,7 @@ import { useStore } from '../lib/store';
 import { Avatar, IconButton, cx } from './ui';
 import { music, titleOf } from '../lib/music';
 import type { PanelTab } from './RightPanel';
+import { PeerVolume } from './PeerVolume';
 import { MusicVolume, SeekBar, TransportControls } from './MusicPanel';
 
 interface Share {
@@ -296,6 +297,8 @@ function VoiceGrid({ onShare, shares, onWatch }: { onShare: () => void; shares: 
   const muted = useStore(call.store, (s) => s.muted);
   const name = useStore(settings, (s) => s.name);
   const avatar = useStore(settings, (s) => s.avatar);
+  const volumes = useStore(settings, (s) => s.userVolumes);
+  const [openId, setOpenId] = useState<string | null>(null);
   const people = [{ id: 'self', name: name || 'Você', avatar, speaking: !!speaking.self && !muted, muted }].concat(
     Object.values(peers).map((p) => ({
       id: p.id,
@@ -308,19 +311,49 @@ function VoiceGrid({ onShare, shares, onWatch }: { onShare: () => void; shares: 
   return (
     <div className="bg-grid flex flex-1 flex-col items-center justify-center gap-10 overflow-y-auto rounded-2xl border border-line bg-panel/40 p-4 sm:p-8">
       <div className="flex max-w-3xl flex-wrap justify-center gap-6">
-        {people.map((p) => (
-          <div key={p.id} className="animate-pop flex w-28 flex-col items-center gap-2.5">
-            <div className="relative">
-              <Avatar name={p.name} src={p.avatar} size={84} speaking={p.speaking} />
-              {p.muted && (
-                <span className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full border-2 border-stage bg-danger text-white">
-                  <MicOff size={13} />
-                </span>
+        {people.map((p) => {
+          const remote = p.id !== 'self';
+          const open = remote && openId === p.id;
+          const vol = remote ? (volumes[p.name] ?? 1) : 1;
+          return (
+            <div key={p.id} className="animate-pop relative flex w-28 flex-col items-center">
+              <button
+                type="button"
+                disabled={!remote}
+                onClick={() => setOpenId(open ? null : p.id)}
+                title={remote ? `Ajustar o volume de ${p.name}` : undefined}
+                className={cx(
+                  'flex w-full flex-col items-center gap-2.5 rounded-2xl p-1.5 transition-colors',
+                  remote && 'hover:bg-hover',
+                  open && 'bg-hover',
+                )}
+              >
+                <div className="relative">
+                  <Avatar name={p.name} src={p.avatar} size={84} speaking={p.speaking} />
+                  {p.muted && (
+                    <span className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full border-2 border-stage bg-danger text-white">
+                      <MicOff size={13} />
+                    </span>
+                  )}
+                </div>
+                <span className="w-full truncate text-center text-sm font-semibold">{p.name}</span>
+                {remote && vol !== 1 && (
+                  <span className={cx('-mt-2 flex items-center gap-1 text-[11px] font-semibold', vol === 0 ? 'text-danger' : 'text-muted')}>
+                    {vol === 0 ? <VolumeX size={11} /> : <Volume2 size={11} />} {Math.round(vol * 100)}%
+                  </span>
+                )}
+              </button>
+              {open && (
+                <>
+                  <div className="fixed inset-0 z-20" onClick={() => setOpenId(null)} />
+                  <div className="animate-pop absolute top-full z-30 mt-1 w-52 rounded-xl border border-line bg-panel-2 px-3 py-2.5 shadow-soft">
+                    <PeerVolume peerId={p.id} name={p.name} />
+                  </div>
+                </>
               )}
             </div>
-            <span className="w-full truncate text-center text-sm font-semibold">{p.name}</span>
-          </div>
-        ))}
+          );
+        })}
       </div>
       {shares.length > 0 ? (
         <div className="flex w-full max-w-3xl flex-wrap justify-center gap-4">

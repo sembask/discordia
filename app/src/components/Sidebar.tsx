@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Check, Copy, Eye, EyeOff, Link2, SlidersHorizontal, Headphones, HeadphoneOff, Mic, MicOff, MonitorUp, Signal, Volume2, WifiOff } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, Link2, SlidersHorizontal, Headphones, HeadphoneOff, Mic, MicOff, MonitorUp, Signal, WifiOff } from 'lucide-react';
 import { call, type RemotePeer } from '../lib/call';
 import { inviteLink, settings } from '../lib/settings';
 import { useStore } from '../lib/store';
 import { Avatar, IconButton, cx } from './ui';
+import { PeerVolume } from './PeerVolume';
 import { ProfilePopover, VoicePopover } from './UserPopovers';
 import { music, titleOf } from '../lib/music';
 import { bindingLabel } from '../lib/hotkeys';
@@ -137,7 +138,6 @@ function MemberRow({
 
 function RemoteRow({ peer, speaking }: { peer: RemotePeer; speaking: boolean }) {
   const [open, setOpen] = useState(false);
-  const volume = useStore(settings, (s) => s.userVolumes[peer.name] ?? 1);
   const weak = peer.connection !== 'connected';
   const watching = useStore(call.store, (s) => !!s.watching[peer.id]);
   return (
@@ -155,21 +155,7 @@ function RemoteRow({ peer, speaking }: { peer: RemotePeer; speaking: boolean }) 
       />
       {open && (
         <div className="animate-pop mx-2 mb-2 rounded-xl border border-line bg-panel-2 px-3 py-2.5">
-          <div className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
-            <span className="flex items-center gap-1.5">
-              <Volume2 size={13} /> Volume
-            </span>
-            <span>{Math.round(volume * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={2}
-            step={0.01}
-            value={volume}
-            onChange={(e) => call.setUserVolume(peer.id, Number(e.target.value))}
-            className="w-full"
-          />
+          <PeerVolume peerId={peer.id} name={peer.name} />
           {peer.state.screen && (
             <button
               onClick={() => call.setWatching(peer.id, !watching)}
