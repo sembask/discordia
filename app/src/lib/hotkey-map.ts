@@ -8,7 +8,8 @@ export type HotkeyAction =
   | 'toggleScreen'
   | 'toggleChat'
   | 'musicPlayPause'
-  | 'musicSkip';
+  | 'musicSkip'
+  | 'botListen';
 
 export type HotkeyMap = Record<HotkeyAction, string | null>;
 
@@ -21,4 +22,5 @@ export const DEFAULT_HOTKEYS: HotkeyMap = {
   toggleChat: null,
   musicPlayPause: null,
   musicSkip: null,
+  botListen: 'Ctrl+Shift+KeyB',
 };

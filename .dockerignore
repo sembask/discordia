@@ -3,3 +3,4 @@ app/dist
 app/release
 .git
 .github
+server/models

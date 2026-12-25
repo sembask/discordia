@@ -31,6 +31,8 @@ sem cadastro e sem anúncio. A voz e a tela vão **direto de um PC pro outro**
   pular, voltar, pausar, embaralhar, repetir, arrastar pra reordenar,
   volume próprio da música e **abaixa sozinha quando alguém fala**. Mini-player
   no canto ou "assistir junto" em tela grande.
+- **Bot de voz com IA** (opcional): aperte uma tecla ou clique nele e fale.
+  Ele responde em voz alta pra sala, lembra do papo e **mexe na música**.
 - **Teclas de atalho configuráveis**, inclusive **apertar pra falar** e
   "segurar pra mutar", funcionando com o jogo em primeiro plano (app instalado).
 - **Tema claro, escuro ou do sistema.**
@@ -47,7 +49,8 @@ sem cadastro e sem anúncio. A voz e a tela vão **direto de um PC pro outro**
         └──────────────── voz + tela (WebRTC, P2P, criptografado) ───────┘
 ```
 
-O servidor nunca recebe áudio nem vídeo, então uma máquina simples aguenta muita
+O servidor não recebe o áudio nem o vídeo da conversa (a única exceção é o que
+você fala com o [bot de voz](#bot-de-voz), só enquanto ele está te ouvindo), então uma máquina simples aguenta muita
 gente. Cada sala aceita até 12 pessoas (malha ponto a ponto: quem transmite a
 tela manda uma cópia pra cada amigo).
 
@@ -102,6 +105,46 @@ e coloque no servidor a variável de ambiente `YOUTUBE_API_KEY`. Aí dá pra dig
 
 Vídeos que o dono bloqueou pra tocar fora do YouTube são marcados com ⚠ e
 pulados sozinhos.
+
+## Bot de voz
+
+Clique no bot (na sala ou na barra de baixo) ou aperte o atalho **Falar com o
+bot** (padrão `Ctrl+Shift+B`, muda em Configurações → Atalhos), fale e pronto:
+ele percebe quando você terminou, ou aperte de novo pra mandar na hora. Exemplos:
+"toca Evidências", "pula essa", "quem ganhou a Copa de 2002?".
+
+- **Não fica escutando.** Só ouve quem chamou, só durante a pergunta, e a sala
+  toda vê quando ele está ouvindo e quem. Ele não ouve o resto da conversa.
+- Funciona mutado: os amigos não te ouvem, só o bot. A resposta todo mundo ouve.
+- A pergunta (transcrita) e a resposta aparecem no chat da sala.
+- Chamar de novo enquanto ele fala interrompe a resposta.
+
+**Pra ligar:** crie uma chave em [platform.claude.com](https://platform.claude.com)
+e coloque no servidor a variável `ANTHROPIC_API_KEY`. É a única chave que precisa:
+ouvir e falar rodam no próprio servidor. Pra Anthropic vai só texto: a pergunta
+transcrita, o papo recente com o bot, os nomes de quem está na sala, a música e as
+últimas mensagens do chat da sala. O áudio não é guardado.
+
+| Variável | Padrão | O que é |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | | liga o bot |
+| `BOT_NAME` | `Discordinho` | nome do bot |
+| `BOT_PERSONA` | zoeiro e gente boa | o jeito dele, em texto livre ("Você é um pirata ranzinza…") |
+| `BOT_DAILY_LIMIT` | `300` | perguntas por dia, no servidor todo |
+| `BOT_DAILY_SEARCHES` | `60` | buscas de música por dia pelo Claude (cerca de US$ 0,01 cada) |
+| `BOT_GUESTS` | | `1` deixa quem entrou sem conta chamar o bot também |
+| `BOT_THREADS` | `2` | núcleos do processador que a voz pode usar |
+| `BOT_MODEL` | `claude-haiku-5-5` | modelo do Claude |
+
+Os limites diários zeram à meia-noite de Brasília e também quando o servidor
+reinicia; pra um teto garantido, defina um limite de gasto na conta da Anthropic.
+Com `YOUTUBE_API_KEY` configurada, a busca de música usa ela e sai de graça.
+
+A voz usa cerca de 1 GB de memória. No Docker os modelos (~720 MB) já vêm na
+imagem; fora dele, baixe uma vez com `cd server && sh get-models.sh ./models`.
+Ouvir: [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3),
+da NVIDIA (CC BY 4.0), convertido pelo [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+Falar: voz "faber" do [Piper](https://github.com/OHF-Voice/piper1-gpl) (CC0).
 
 ## Arquivos no chat
 
@@ -272,7 +315,8 @@ botão lateral do mouse). Esc cancela. Dá pra configurar:
   microfone só abre enquanto a tecla está apertada, com um atraso ao soltar
   pra não cortar o fim da palavra;
 - **segurar pra mutar**: fica mudo só enquanto segura;
-- compartilhar/parar tela, abrir/fechar chat, tocar/pausar e pular música.
+- compartilhar/parar tela, abrir/fechar chat, tocar/pausar e pular música;
+- **falar com o bot** (padrão `Ctrl+Shift+B`).
 
 No **app instalado** os atalhos funcionam com qualquer janela em foco
 (inclusive jogos em tela cheia), sem "roubar" a tecla do jogo. No navegador só

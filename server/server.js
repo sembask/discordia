@@ -1,11 +1,12 @@
 // Servidor de sinalização do Discordia.
 //
-// Ele NÃO carrega áudio nem vídeo: a mídia vai direto de um amigo pro outro
-// (WebRTC ponto a ponto). O servidor só faz três coisas:
+// Ele NÃO carrega áudio nem vídeo da conversa: a mídia vai direto de um amigo
+// pro outro (WebRTC ponto a ponto). O servidor só faz estas coisas:
 //   1. mantém as salas (quem está em qual sala, com qual nome e estado);
 //   2. repassa as mensagens de negociação WebRTC (ofertas, respostas, ICE);
 //   3. distribui o chat de texto da sala (com um histórico curto em memória);
-//   4. guarda por pouco tempo (30 min) os arquivos mandados no chat.
+//   4. guarda por pouco tempo (30 min) os arquivos mandados no chat;
+//   5. se configurado, atende quem chama o bot de voz (bot.js).
 //
 // Opcionalmente serve a versão WEB do app (pasta WEB_DIR), pra quem quiser
 // entrar pelo navegador sem baixar nada.
@@ -22,6 +23,8 @@ import { openDatabase, publicUser, selfUser } from './db.js';
 import { createMailer } from './mail.js';
 import { ApiError, createAuth, sanitizeAvatar } from './auth.js';
 import { createSocial } from './social.js';
+import { createSpeech } from './speech.js';
+import { createBot } from './bot.js';
 
 export const PROTOCOL = 1;
 
@@ -45,6 +48,9 @@ const IMAGE_BURST = 4;
 const IMAGE_PER_SEC = 0.25;
 const MUSIC_BURST = 30;
 const MUSIC_PER_SEC = 5;
+/** Chamar o bot de voz (cada chamada avisa a sala inteira). */
+const BOT_BURST = 10;
+const BOT_PER_SEC = 0.5;
 const MAX_MUSIC_ADD = 200;
 const CHAT_BURST = 8;
 const CHAT_PER_SEC = 1;
@@ -202,6 +208,8 @@ export function createDiscordiaServer({
   resolveMeta = env.MUSIC_META === 'off' ? null : fetchMeta,
   mailer: customMailer = null,
   fetchImpl = fetch,
+  speech = createSpeech({ env, log }),
+  anthropic = null,
 } = {}) {
   const youtubeKey = env.YOUTUBE_API_KEY || '';
   const resolvedDbPath = dbPath ?? (env.DB_PATH || (env.DATA_DIR ? path.join(env.DATA_DIR, 'discordia.sqlite') : ':memory:'));
@@ -473,6 +481,7 @@ export function createDiscordiaServer({
           onlineUsers: userSockets.size,
           googleAuth: auth.googleEnabled,
           mail: mailer.configured,
+          bot: bot.enabled,
         }),
       );
       return;
@@ -500,6 +509,10 @@ export function createDiscordiaServer({
 
   function pushSystem(room, text) {
     const entry = { id: crypto.randomUUID(), from: 'system', name: 'Discordia', system: true, text, image: null, ts: Date.now() };
+    pushEntry(room, entry);
+  }
+
+  function pushEntry(room, entry) {
     room.history.push(entry);
     if (room.history.length > HISTORY) room.history.shift();
     broadcast(room, { t: 'chat', msg: entry });
@@ -629,6 +642,24 @@ export function createDiscordiaServer({
     if (changed) broadcastMusic(room);
   }
 
+  const bot = createBot({
+    env,
+    log,
+    speech,
+    client: anthropic,
+    broadcast,
+    send,
+    runMusic: handleMusic,
+    resolveMeta,
+    searchByName: youtubeKey ? (q) => searchYouTube(q, youtubeKey) : null,
+    isOpen: (room) => rooms.get(room.id) === room,
+    pushChat(room, msg) {
+      if (msg.system) pushSystem(room, msg.text);
+      else pushEntry(room, { id: crypto.randomUUID(), from: 'bot', name: bot.name, bot: true, text: msg.text, image: null, ts: Date.now() });
+    },
+  });
+  if (bot.enabled) speech.warmUp?.();
+
   function publicPeer(p) {
     return { id: p.id, userId: p.userId || null, name: p.name, avatar: p.avatar, state: p.state };
   }
@@ -666,7 +697,11 @@ export function createDiscordiaServer({
     room.peers.delete(peer.id);
     peer.room = null;
     broadcast(room, { t: 'peer-left', id: peer.id });
-    if (room.peers.size === 0) rooms.delete(room.id);
+    bot.left(room, peer);
+    if (room.peers.size === 0) {
+      rooms.delete(room.id);
+      bot.closed(room);
+    }
     broadcastVoicePresence(room.id);
     log(`[sala ${room.id}] ${peer.name} saiu (${room.peers.size} na sala)`);
   }
@@ -685,6 +720,7 @@ export function createDiscordiaServer({
       rate: bucket(RATE_BURST, RATE_PER_SEC),
       chatRate: bucket(CHAT_BURST, CHAT_PER_SEC),
       musicRate: bucket(MUSIC_BURST, MUSIC_PER_SEC),
+      botRate: bucket(BOT_BURST, BOT_PER_SEC),
       imageRate: bucket(IMAGE_BURST, IMAGE_PER_SEC),
       uploadRate: bucket(UPLOAD_BURST, UPLOAD_PER_SEC),
     };
@@ -774,7 +810,7 @@ export function createDiscordiaServer({
             iceServers: iceServersFor(peer.id, env),
             serverNow: Date.now(),
             music: room.music.toJSON(),
-            features: { search: !!youtubeKey, files: { maxBytes: files.maxFileBytes, ttlMs: files.ttlMs, chunkBytes: files.chunkBytes } },
+            features: { search: !!youtubeKey, files: { maxBytes: files.maxFileBytes, ttlMs: files.ttlMs, chunkBytes: files.chunkBytes }, bot: bot.describe(peer, room) },
           });
           room.peers.set(peer.id, peer);
           peer.room = room;
@@ -854,6 +890,15 @@ export function createDiscordiaServer({
           handleMusic(room, peer, msg);
           return;
         }
+        case 'bot-start':
+          if (!take(peer.botRate)) return;
+          bot.handle(peer, msg);
+          return;
+        case 'bot-chunk':
+        case 'bot-end':
+        case 'bot-cancel':
+          bot.handle(peer, msg);
+          return;
         case 'leave':
           leaveRoom(peer);
           return;
@@ -893,6 +938,7 @@ export function createDiscordiaServer({
     rooms,
     files,
     db,
+    bot,
     listen(port, host) {
       return new Promise((resolve) => httpServer.listen(port, host, () => resolve(httpServer.address())));
     },
@@ -901,6 +947,7 @@ export function createDiscordiaServer({
       clearInterval(heartbeat);
       auth.close();
       files.close();
+      bot.close();
       for (const ws of wss.clients) ws.terminate();
       wss.close();
       return new Promise((resolve) =>

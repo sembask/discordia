@@ -3,6 +3,7 @@ import { Loader2, WifiOff, X } from 'lucide-react';
 import { auth } from './lib/auth';
 import { call } from './lib/call';
 import { hotkeys } from './lib/hotkeys';
+import { bot } from './lib/bot';
 import { music } from './lib/music';
 import { roomFromLink } from './lib/settings';
 import { social } from './lib/social';
@@ -123,6 +124,7 @@ function Room({ onSettings }: { onSettings: () => void }) {
       hotkeys.on('toggleChat', () => togglePanel('chat')),
       hotkeys.on('musicPlayPause', () => music.togglePlay()),
       hotkeys.on('musicSkip', () => music.op('skip')),
+      hotkeys.on('botListen', () => bot.press()),
     ];
     return () => {
       for (const off of offs) off();

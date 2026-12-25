@@ -31,6 +31,7 @@ export const HOTKEY_ACTIONS: HotkeyInfo[] = [
   { id: 'toggleChat', label: 'Abrir/fechar chat', hint: 'Mostra ou esconde o painel do chat.' },
   { id: 'musicPlayPause', label: 'Música: tocar/pausar', hint: 'Pausa ou continua a música da sala.' },
   { id: 'musicSkip', label: 'Música: pular', hint: 'Passa pra próxima música da fila.' },
+  { id: 'botListen', label: 'Falar com o bot', hint: 'O bot começa a te ouvir e para sozinho quando você termina. Funciona até mutado.' },
 ];
 
 const MODS = ['Ctrl', 'Alt', 'Shift', 'Meta'] as const;

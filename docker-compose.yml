@@ -27,6 +27,12 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      BOT_NAME: ${BOT_NAME:-}
+      BOT_PERSONA: ${BOT_PERSONA:-}
+      BOT_DAILY_LIMIT: ${BOT_DAILY_LIMIT:-}
+      BOT_DAILY_SEARCHES: ${BOT_DAILY_SEARCHES:-}
+      BOT_GUESTS: ${BOT_GUESTS:-}
       TURN_URLS: ${TURN_URLS:-}
       TURN_SECRET: ${TURN_SECRET:-}
     restart: unless-stopped

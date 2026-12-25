@@ -4,6 +4,7 @@
 // Tudo passa por um AudioContext a 48 kHz (a taxa nativa do Opus — sem
 // reamostragem, sem perda) e por um ganho mestre (o "ensurdecer").
 
+import botTapWorkletUrl from './worklets/bot-tap.worklet.js?url';
 import gateWorkletUrl from './worklets/noise-gate.worklet.js?url';
 import { GtcrnWorkletNode, RnnoiseWorkletNode, loadGtcrn, loadRnnoise } from '@sapphi-red/web-noise-suppressor';
 import rnnoiseWorkletUrl from '@sapphi-red/web-noise-suppressor/rnnoiseWorklet.js?url';
@@ -273,6 +274,25 @@ class AudioEngine {
       aiError,
       setGain: (g: number) => node.gain.setTargetAtTime(g / LIMITER_HEADROOM, ctx.currentTime, 0.03),
       setGate: (g: GateOptions) => gate.port.postMessage(g),
+      /** Cópia do microfone pro bot, em 16 kHz. Devolve como parar. */
+      tap: async (onChunk: (chunk: { pcm: Int16Array; level: number }) => void) => {
+        await ensureModule(ctx, botTapWorkletUrl);
+        const tap = new AudioWorkletNode(ctx, 'discordia-bot-tap', { numberOfInputs: 1, numberOfOutputs: 1 });
+        tap.port.onmessage = (e) => onChunk(e.data);
+        limiter.connect(tap);
+        // A saída dele é silêncio; ligar em algum lugar é o que mantém o nó rodando.
+        tap.connect(ctx.destination);
+        return () => {
+          tap.port.onmessage = null;
+          tap.port.postMessage('stop');
+          try {
+            limiter.disconnect(tap);
+          } catch {
+            // O microfone foi reaberto no meio: já estava desligado.
+          }
+          tap.disconnect();
+        };
+      },
       dispose: () => {
         for (const n of chain) n.disconnect();
         ai?.destroy?.();
@@ -352,12 +372,40 @@ class AudioEngine {
     }
   }
 
+  // ---- Voz do bot (chega pronta do servidor, frase por frase) ----
+
+  private voice = new Set<AudioBufferSourceNode>();
+  private voiceEnd = 0;
+
+  /** Toca um pedaço logo depois do anterior. */
+  playVoice(pcm: Int16Array, sampleRate: number) {
+    if (!pcm.length) return;
+    const ctx = this.ensure();
+    const buffer = ctx.createBuffer(1, pcm.length, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32768;
+    const node = ctx.createBufferSource();
+    node.buffer = buffer;
+    node.connect(this.master!);
+    const at = Math.max(ctx.currentTime + 0.05, this.voiceEnd);
+    this.voiceEnd = at + buffer.duration;
+    this.voice.add(node);
+    node.onended = () => this.voice.delete(node);
+    node.start(at);
+  }
+
+  stopVoice() {
+    for (const node of this.voice) node.stop();
+    this.voice.clear();
+    this.voiceEnd = 0;
+  }
+
   /** Quem controla o mudo informa aqui se o mic está ativo (pra não acender o anel mutado). */
   localTrackEnabled: (() => boolean) | null = null;
 
   // ---- Sons de interface (sintetizados, sem arquivo) ----
 
-  chime(kind: 'join' | 'leave' | 'mute' | 'unmute' | 'message' | 'ptt-on' | 'ptt-off') {
+  chime(kind: 'join' | 'leave' | 'mute' | 'unmute' | 'message' | 'ptt-on' | 'ptt-off' | 'bot-on' | 'bot-off') {
     const ctx = this.ensure();
     const notes: Record<typeof kind, number[]> = {
       join: [523.25, 783.99],
@@ -367,6 +415,8 @@ class AudioEngine {
       message: [880],
       'ptt-on': [740],
       'ptt-off': [494],
+      'bot-on': [587.33, 880],
+      'bot-off': [880, 587.33],
     };
     const soft = kind === 'message' || kind.startsWith('ptt');
     const t0 = ctx.currentTime + 0.01;
@@ -389,6 +439,7 @@ class AudioEngine {
   dispose() {
     for (const key of [...this.sources.keys()]) this.removeSource(key);
     this.setLocal(null);
+    this.stopVoice();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     void this.ctx?.close();

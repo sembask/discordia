@@ -67,6 +67,8 @@ export interface ChatMessage {
   expired?: boolean;
   /** Aviso automático da sala (ex.: música adicionada). */
   system?: boolean;
+  /** Resposta do bot de voz. */
+  bot?: boolean;
   ts: number;
 }
 
@@ -275,7 +277,7 @@ class Call {
   private bestRtt = Infinity;
   private listeners = new Map<string, Set<(msg: any) => void>>();
   /** Recursos que o servidor oferece (ex.: busca de música). */
-  features: { search?: boolean; files?: { maxBytes: number; ttlMs: number; chunkBytes: number } } = {};
+  features: { search?: boolean; files?: { maxBytes: number; ttlMs: number; chunkBytes: number }; bot?: { name: string; canAsk: boolean } | null } = {};
 
   private pttTimer: number | null = null;
 
@@ -507,7 +509,8 @@ class Call {
           messages: [...s.messages, m].slice(-300),
           unread: !mine && !this.chatVisible ? s.unread + 1 : s.unread,
         }));
-        if (!mine && settings.get().sounds) audio.chime('message');
+        // O bot já fala em voz alta: não precisa apitar também.
+        if (!mine && !m.bot && settings.get().sounds) audio.chime('message');
         return;
       }
       case 'file-expired': {
@@ -889,6 +892,11 @@ class Call {
       await peer.micTx?.sender.replaceTrack(track);
       void this.tuneSenders(peer);
     }
+  }
+
+  /** Escuta o meu microfone pro bot, mesmo mutado pros amigos. null = sem microfone. */
+  async tapMic(onChunk: (chunk: { pcm: Int16Array; level: number }) => void): Promise<(() => void) | null> {
+    return (await this.micChain?.tap(onChunk)) ?? null;
   }
 
   toggleMute() {

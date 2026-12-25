@@ -26,6 +26,7 @@ import {
 import { auth } from '../lib/auth';
 import { call } from '../lib/call';
 import { hotkeys } from '../lib/hotkeys';
+import { bot } from '../lib/bot';
 import { music } from '../lib/music';
 import { settings } from '../lib/settings';
 import { social, type ServerMember, type ServerSummary } from '../lib/social';
@@ -120,6 +121,7 @@ export function Workspace({ onSettings }: { onSettings: () => void }) {
       hotkeys.on('toggleChat', () => setPanel((cur) => (cur === 'chat' ? null : 'chat'))),
       hotkeys.on('musicPlayPause', () => music.togglePlay()),
       hotkeys.on('musicSkip', () => music.op('skip')),
+      hotkeys.on('botListen', () => bot.press()),
     ];
     return () => {
       for (const off of offs) off();

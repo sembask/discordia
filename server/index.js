@@ -22,6 +22,11 @@ if (!process.env.RESEND_API_KEY && !process.env.SMTP_HOST) {
 if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
   console.log('[discordia] login com Google desativado (defina GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET para ativar).');
 }
+if (!process.env.ANTHROPIC_API_KEY) {
+  console.log('[discordia] bot de voz desativado (defina ANTHROPIC_API_KEY para ativar).');
+} else if (!server.bot.enabled) {
+  console.log('[discordia] bot de voz desativado: faltam os modelos de voz (rode: sh get-models.sh ./models).');
+}
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {

@@ -19,15 +19,23 @@ ARG VITE_DEFAULT_SERVER=
 ENV VITE_DEFAULT_SERVER=${VITE_DEFAULT_SERVER}
 RUN npx vite build
 
-# ---- 2. Servidor ----
+# ---- 2. Modelos de voz do bot (~720 MB) ----
+FROM debian:12-slim AS models
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates bzip2
+COPY server/get-models.sh /
+RUN sh /get-models.sh /models
+
+# ---- 3. Servidor ----
 FROM node:22-slim
 WORKDIR /srv
 ENV NODE_ENV=production \
     PORT=8787 \
     WEB_DIR=/srv/public \
-    DATA_DIR=/srv/data
+    DATA_DIR=/srv/data \
+    BOT_MODELS_DIR=/srv/models
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
+COPY --from=models /models ./models
 COPY server/*.js ./
 COPY --from=web /app/dist ./public
 RUN mkdir -p /srv/data && chown -R node:node /srv/data

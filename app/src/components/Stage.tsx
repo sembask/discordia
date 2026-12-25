@@ -25,6 +25,7 @@ import { Avatar, IconButton, cx } from './ui';
 import { music, titleOf } from '../lib/music';
 import type { PanelTab } from './RightPanel';
 import { PeerVolume } from './PeerVolume';
+import { BotButton, BotStatus, BotTile } from './Bot';
 import { MusicVolume, SeekBar, TransportControls } from './MusicPanel';
 
 interface Share {
@@ -160,6 +161,7 @@ export function Stage({
         )}
       </div>
       {musicOn && !watching && <MusicDock onOpenPanel={() => onPanel('music')} />}
+      <BotStatus />
       <ControlBar panel={panel} onPanel={onPanel} onShare={onShare} onPeople={onPeople} />
     </main>
   );
@@ -354,6 +356,7 @@ function VoiceGrid({ onShare, shares, onWatch }: { onShare: () => void; shares: 
             </div>
           );
         })}
+        <BotTile />
       </div>
       {shares.length > 0 ? (
         <div className="flex w-full max-w-3xl flex-wrap justify-center gap-4">
@@ -413,6 +416,7 @@ function ControlBar({
         >
           {sharing ? <MonitorOff size={19} /> : <MonitorUp size={19} />}
         </IconButton>}
+        <BotButton />
         <div className="relative">
           <IconButton label="Chat" active={chatOpen} onClick={() => onPanel('chat')} className="size-11">
             <MessageSquare size={19} />

@@ -5,6 +5,7 @@
 // (num iframe) e este módulo mantém o player colado nesse relógio: carrega o
 // item certo, dá play/pause e corrige a posição quando escorrega.
 
+import { bot } from './bot';
 import { call } from './call';
 import { isWeb, settings } from './settings';
 import { createStore } from './store';
@@ -160,6 +161,7 @@ class Music {
       this.applyVolume();
     });
     settings.subscribe(() => this.applyVolume());
+    bot.store.subscribe(() => this.applyVolume());
     window.addEventListener('message', (e) => this.onPlayerMessage(e));
   }
 
@@ -333,7 +335,9 @@ class Music {
     const st = call.store.get();
     const someoneTalking = Object.entries(st.speaking).some(([k, v]) => v && k !== 'self');
     let v = s.musicMuted || st.deafened ? 0 : s.musicVolume * Math.min(1, s.outputVolume);
-    if (s.musicDuck && someoneTalking) v *= DUCK_FACTOR;
+    const b = bot.store.get();
+    // Falando com o bot, abaixa sempre: a música no microfone atrapalha ele a entender.
+    if (b.capturing || (s.musicDuck && (someoneTalking || b.phase === 'speaking'))) v *= DUCK_FACTOR;
     const vol = Math.round(Math.max(0, Math.min(100, v)));
     if (vol === this.lastVolume) return;
     this.lastVolume = vol;
