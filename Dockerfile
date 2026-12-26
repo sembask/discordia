@@ -19,7 +19,7 @@ ARG VITE_DEFAULT_SERVER=
 ENV VITE_DEFAULT_SERVER=${VITE_DEFAULT_SERVER}
 RUN npx vite build
 
-# ---- 2. Modelos de voz do bot (~720 MB) ----
+# ---- 2. Modelos de voz do bot (~1 GB) ----
 FROM debian:12-slim AS models
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates bzip2
 COPY server/get-models.sh /

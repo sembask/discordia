@@ -1,4 +1,4 @@
-// Ouvir (Parakeet) e falar (Piper), rodando no próprio servidor.
+// Ouvir (Parakeet) e falar (Kokoro), rodando no próprio servidor.
 //
 // Fica num processo separado de propósito: os cálculos são pesados e aqui eles
 // não travam o servidor de sinalização. Roda com prioridade baixa e poucos
@@ -38,10 +38,12 @@ const recognizer = new sherpa.OfflineRecognizer({
 
 const voice = new sherpa.OfflineTts({
   model: {
-    vits: {
-      model: path.join(tts, 'pt_BR-faber-medium.onnx'),
+    kokoro: {
+      model: path.join(tts, 'model.onnx'),
+      voices: path.join(tts, 'voices.bin'),
       tokens: path.join(tts, 'tokens.txt'),
       dataDir: path.join(tts, 'espeak-ng-data'),
+      lang: 'pt-br',
     },
     numThreads,
     provider: 'cpu',
@@ -57,8 +59,11 @@ function transcribe(pcm, sampleRate) {
   return recognizer.getResult(stream).text.trim();
 }
 
+/** "Dora" (pf_dora), a voz feminina brasileira do Kokoro. */
+const DORA = 42;
+
 function speak(text) {
-  const { samples, sampleRate } = voice.generate({ text, sid: 0, speed: 1.08 });
+  const { samples, sampleRate } = voice.generate({ text, sid: DORA, speed: 1.05 });
   const pcm = new Int16Array(samples.length);
   for (let i = 0; i < samples.length; i++) pcm[i] = Math.max(-1, Math.min(1, samples[i])) * 32767;
   return { pcm, sampleRate };

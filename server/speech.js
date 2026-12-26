@@ -6,7 +6,7 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const ASR_DIR = 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8';
-export const TTS_DIR = 'vits-piper-pt_BR-faber-medium';
+export const TTS_DIR = 'kokoro-multi-lang-v1_0';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TIMEOUT_MS = 60_000;
@@ -16,7 +16,7 @@ export function createSpeech({ env = process.env, log = console.log } = {}) {
   const available = [
     path.join(dir, ASR_DIR, 'encoder.int8.onnx'),
     path.join(dir, ASR_DIR, 'encoder.int8.weights'),
-    path.join(dir, TTS_DIR, 'pt_BR-faber-medium.onnx'),
+    path.join(dir, TTS_DIR, 'model.onnx'),
   ].every((f) => fs.existsSync(f));
 
   let child = null;

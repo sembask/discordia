@@ -129,7 +129,7 @@ transcrita, o papo recente com o bot, os nomes de quem está na sala, a música 
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | | liga o bot |
 | `BOT_NAME` | `Discordinho` | nome do bot |
-| `BOT_PERSONA` | zoeiro e gente boa | o jeito dele, em texto livre ("Você é um pirata ranzinza…") |
+| `BOT_PERSONA` | zoeira e gente boa | o jeito dele, em texto livre ("Você é um pirata ranzinza…") |
 | `BOT_DAILY_LIMIT` | `300` | perguntas por dia, no servidor todo |
 | `BOT_DAILY_SEARCHES` | `60` | buscas de música por dia pelo Claude (cerca de US$ 0,01 cada) |
 | `BOT_GUESTS` | | `1` deixa quem entrou sem conta chamar o bot também |
@@ -140,11 +140,12 @@ Os limites diários zeram à meia-noite de Brasília e também quando o servidor
 reinicia; pra um teto garantido, defina um limite de gasto na conta da Anthropic.
 Com `YOUTUBE_API_KEY` configurada, a busca de música usa ela e sai de graça.
 
-A voz usa cerca de 1 GB de memória. No Docker os modelos (~720 MB) já vêm na
+A voz usa cerca de 1,5 GB de memória. No Docker os modelos (~1 GB) já vêm na
 imagem; fora dele, baixe uma vez com `cd server && sh get-models.sh ./models`.
 Ouvir: [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3),
 da NVIDIA (CC BY 4.0), convertido pelo [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
-Falar: voz "faber" do [Piper](https://github.com/OHF-Voice/piper1-gpl) (CC0).
+Falar: voz feminina "Dora" do [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M)
+(Apache 2.0).
 
 ## Arquivos no chat
 

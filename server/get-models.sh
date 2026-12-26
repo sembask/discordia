@@ -1,9 +1,9 @@
 #!/bin/sh
-# Baixa os modelos de voz do bot (~560 MB) pra pasta indicada.
+# Baixa os modelos de voz do bot (~840 MB) pra pasta indicada.
 #
 #   sh get-models.sh ./models
 #
-# Ouvir: Parakeet TDT 0.6b v3, da NVIDIA (CC BY 4.0). Falar: Piper "faber" (CC0).
+# Ouvir: Parakeet TDT 0.6b v3, da NVIDIA (CC BY 4.0). Falar: Kokoro 82M, voz "Dora" (Apache 2.0).
 # O arquivo só é aceito se o sha256 bater com o que foi testado.
 set -eu
 DEST=${1:-models}
@@ -21,7 +21,7 @@ get() { # caminho sha256
   rm "$file"
 }
 
-get tts-models/vits-piper-pt_BR-faber-medium.tar.bz2 7add3f923ad6bc25ca8a192805fd1a64d1b3893e4611c4a9719545a825039a83
+get tts-models/kokoro-multi-lang-v1_0.tar.bz2 554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c
 get asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d
 # Os arquivos vêm com permissões variadas; o servidor não roda como root.
 chmod -R a+rX "$DEST"

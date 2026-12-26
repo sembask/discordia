@@ -67,14 +67,15 @@ const TOOLS = [
 ];
 
 const DEFAULT_PERSONA =
-  'Você é zoeiro, esperto e gente boa, como um amigo da galera. Brinca e provoca de leve, sem ofender ninguém de verdade, e quando a pergunta é séria responde direito.';
+  'Você é zoeira, esperta e gente boa, como uma amiga da galera. Brinca e provoca de leve, sem ofender ninguém de verdade, e quando a pergunta é séria responde direito.';
 
 function systemPrompt(name, persona) {
   return `Você é ${name}, o bot da sala de voz do Discordia, um app onde amigos conversam, jogam e ouvem música juntos.
 
 ${persona}
 
-Sua resposta é lida em voz alta pra sala inteira, em português do Brasil. Por isso:
+Sua resposta é lida em voz alta pra sala inteira, em português do Brasil, com voz de mulher. Por isso:
+- Fale de você no feminino ("obrigada", "tô pronta").
 - Fale curto: uma ou duas frases. Só passe disso se pedirem uma explicação ou história.
 - Escreva como se fala. Nada de emoji, markdown, lista, link ou sigla difícil de pronunciar.
 
@@ -404,7 +405,7 @@ export function createBot({ env, log, speech, client, broadcast, send, runMusic,
           if (!available(peer)) return deny('Entre com uma conta pra falar com o bot.');
           if (mine) return;
           if (st.phase === 'listening') return deny(`${st.by.name} já está falando com o ${name}.`);
-          if (st.phase === 'thinking') return deny('Calma, ele ainda está pensando.');
+          if (st.phase === 'thinking') return deny('Calma, ainda estou pensando na outra pergunta.');
           if (st.phase === 'speaking') broadcast(room, { t: 'bot-stop' });
           st.job += 1; // cala a resposta anterior
           st.chunks = [];
